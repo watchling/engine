@@ -19,6 +19,7 @@ gpui_platform = { version = "=0.3.0", features = ["font-kit", "runtime_shaders",
 [dev-dependencies]
 serde_json.workspace = true
 gpui = { version = "=0.3.0", features = ["test-support"] }
+gpui_platform = { version = "=0.3.0", features = ["test-support"] }
 
 [lints]
 workspace = true

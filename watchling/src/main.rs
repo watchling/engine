@@ -4,7 +4,7 @@ mod list;
 mod say;
 mod service;
 
-use link::{Answer, Ask, Level, Line, Report};
+use link::{Answer, Ask, Level, Line, Page, Report};
 use std::io::{IsTerminal, Write};
 use std::process::ExitCode;
 use std::{env, io};
@@ -56,13 +56,15 @@ fn run(args: &[&str]) -> io::Result<u8> {
     match args {
         ["serve"] => service::run(&home)?,
         ["stop"] => {
-            ask(Ask::Stop)?;
-            say("Nobody is watching any more.");
+            say(if link::stop(&link::home()?) { "Nobody is watching any more." } else { "It doesn't answer, and it doesn't end." });
         }
         ["status"] => {
-            let Ok(report) = report() else {
-                say("Nobody is watching. Start it with: watchling serve");
-                return Ok(3);
+            let report = match report() {
+                Ok(report) => report,
+                Err(why) => {
+                    say(&why.to_string());
+                    return Ok(3);
+                }
             };
             say(&report.headline);
             return Ok(u8::from(report.level == Level::Look));
@@ -72,7 +74,8 @@ fn run(args: &[&str]) -> io::Result<u8> {
             let yes = args.len() == 1;
             // Whoever types this should have read the question once.
             if let Some(question) = network.question.filter(|_| yes && io::stdin().is_terminal()) {
-                say(&format!("{question}\n\nType yes to allow it:"));
+                show_page(&question);
+                say("\nType yes to allow it:");
                 let mut line = String::new();
                 io::stdin().read_line(&mut line)?;
                 if line.trim() != "yes" {
@@ -116,16 +119,28 @@ fn show(line: &Line) {
     }
 }
 
+fn show_page(page: &Page) {
+    say(&format!("\n{}\n{}\n", page.title, page.text));
+    page.points.iter().chain(&page.never).for_each(|point| say(&format!("  · {point}")));
+    if !page.note.is_empty() {
+        say(&format!("\n{}", page.note));
+    }
+}
+
 fn show_devices(report: &Report) {
     say(&report.headline);
     if let Some(network) = &report.network {
         say(&network.name);
-        if let Some(question) = &network.question {
-            say(&format!("\n{question}\n\n  watchling allow      yes\n  watchling allow no   no"));
+        if let Some(page) = network.question.as_ref().or(network.hidden.as_ref()) {
+            show_page(page);
+            if network.question.is_some() || page.again {
+                say("\n  watchling allow      yes");
+            }
+            say("  watchling allow no   no, only listen");
         }
     }
     for card in &report.devices {
-        say(&format!("\n{}{}\n  {}\n  {}", card.title, if card.known { "" } else { "  (new)" }, card.about, card.details));
+        say(&format!("\n{}{}\n  {}\n  {} · {}", card.title, if card.known { "" } else { "  (new)" }, card.about, card.seen, card.details));
         card.lines.iter().for_each(show);
     }
 }

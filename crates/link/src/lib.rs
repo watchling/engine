@@ -13,7 +13,7 @@ use std::time::Duration;
 use std::{env, fs, thread};
 
 /// Goes up when an older app or service would misunderstand a message.
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 
 const LONGEST_QUESTION: u64 = 64 << 10;
 /// 5,000 devices with all their doors are about 5 MB.
@@ -67,6 +67,12 @@ pub struct Report {
     pub level: Level,
     /// The one line on top.
     pub headline: String,
+    /// The line below it, such as when we looked around last.
+    pub more: String,
+    /// What needs a person, the worst first.
+    pub todo: Vec<Todo>,
+    /// What changed in the last 24 hours, the latest first.
+    pub lately: Vec<Change>,
     pub network: Option<Network>,
     /// We are looking around right now.
     pub looking: bool,
@@ -83,18 +89,94 @@ pub struct Network {
     /// "192.168.1.0/24, behind the router 192.168.1.1 (Maker)"
     pub name: String,
     /// The question before the first knock. Gone once it is answered.
-    pub question: Option<String>,
+    pub question: Option<Page>,
+    /// A person said yes, but the system still hides the network. What to do about it.
+    pub hidden: Option<Page>,
     /// What we may do here.
     pub allowed: bool,
+}
+
+/// What fills the whole window, as nothing else can go on before it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Page {
+    pub title: String,
+    pub text: String,
+    pub points: Vec<String>,
+    /// What we promise not to do.
+    pub never: Vec<String>,
+    pub note: String,
+    /// The settings of the system help here.
+    pub settings: bool,
+    /// Something is going on. There is nothing to press for the moment.
+    pub waiting: bool,
+    /// Trying again can help.
+    pub again: bool,
+}
+
+/// What a device is, as far as we can guess.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    Router,
+    Computer,
+    Phone,
+    Tv,
+    Camera,
+    Home,
+    Printer,
+    #[default]
+    Other,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum What {
+    /// A device that nobody knows yet.
+    #[default]
+    New,
+    /// Too many of those for one line each.
+    Many,
+    /// An open door of a device.
+    Door,
+    /// A program on this computer.
+    Program,
+    /// The router lets somebody in.
+    Forward,
+}
+
+/// Something that a person should look at, and what they can do about it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Todo {
+    pub what: What,
+    /// For [`Ask::Know`].
+    pub id: String,
+    /// The [`Card`] that it is about.
+    pub device: Option<String>,
+    pub kind: Kind,
+    pub title: String,
+    pub text: String,
+    /// "Turn off its old, unsafe door"
+    pub advice: String,
+    pub steps: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Change {
+    pub text: String,
+    /// "2 hours ago"
+    pub when: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Card {
     pub id: String,
+    pub kind: Kind,
     pub title: String,
     /// "Camera, by Maker"
     pub about: String,
-    /// Addresses, and when we saw it.
+    /// "First seen 12 days ago, here now"
+    pub seen: String,
+    /// Addresses, for people who want to know exactly.
     pub details: String,
     pub known: bool,
     /// The computer that Watchling runs on.
@@ -215,10 +297,32 @@ fn write(stream: &mut impl Write, message: &impl Serialize) -> io::Result<()> {
 
 /// Asks the service. An error means that nobody is watching.
 pub fn ask(home: &Path, ask: Ask) -> io::Result<Answer> {
+    ask_in(home, FORMAT, ask)
+}
+
+/// Ends the service, also one of an older version. True once nobody answers any more, so that a new one can start.
+pub fn stop(home: &Path) -> bool {
+    for format in (1..=FORMAT).rev() {
+        match ask_in(home, format, Ask::Stop) {
+            Ok(Answer::Done) => break,
+            Ok(_) => {}
+            Err(_) => return true,
+        }
+    }
+    for _ in 0..50 {
+        if name(home).and_then(Stream::connect).is_err() {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    false
+}
+
+fn ask_in(home: &Path, format: u32, ask: Ask) -> io::Result<Answer> {
     let stream = Stream::connect(name(home)?)?;
     let _ = stream.set_recv_timeout(Some(Duration::from_secs(10)));
     let mut reader = BufReader::new(stream);
-    write(reader.get_mut(), &Question { format: FORMAT, ask })?;
+    write(reader.get_mut(), &Question { format, ask })?;
     Ok(serde_json::from_slice(&line(&mut reader, LONGEST_ANSWER)?)?)
 }
 
@@ -244,7 +348,7 @@ mod tests {
         assert!(Server::new(&home).is_err(), "one service is enough");
 
         // Garbage, half a message, another format, and a flood: each gets no or nothing, and the service goes on.
-        for bytes in [&b"garbage\n"[..], b"", b"{\"format\":1", b"{\"format\":99,\"ask\":\"look\"}\n", &vec![b'x'; 200_000]] {
+        for bytes in [&b"garbage\n"[..], b"", b"{\"format\":2", b"{\"format\":99,\"ask\":\"look\"}\n", &vec![b'x'; 200_000]] {
             let mut stream = Stream::connect(name(&home).unwrap()).unwrap();
             let _ = stream.write_all(bytes);
             drop(stream);

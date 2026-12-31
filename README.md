@@ -31,10 +31,10 @@ cargo run -- devices
 With the window, on a Mac (the first time takes some minutes, because of GPUI):
 
 ```bash
-scripts/make_mac_app.sh && open target/Watchling.app
+scripts/make_mac_app.sh && open target/Watchling.app   # sees other devices only with a signature from Apple, see the script
 ```
 
-On Linux and Windows: `cargo build -p app -p watchling`, then start `watchling-app`. Both programs have to be in the same folder. Linux needs the packages that GPUI needs. On Windows, it compiles, and nobody has tried it yet.
+On Linux and Windows: `cargo build -p app -p watchling`, then start `watchling-app`. Both programs have to be in the same folder. Linux needs the packages that GPUI needs. On Windows, the tests pass and the service runs. Nobody has looked at the app there yet.
 
 Everything that Watchling remembers is in one folder: `~/Library/Application Support/Watchling` on a Mac, `~/.local/state/watchling` on Linux, `%LOCALAPPDATA%\\Watchling` on Windows. `WATCHLING_HOME` changes it.
 

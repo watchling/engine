@@ -17,7 +17,7 @@ pub use here::programs;
 pub use neighbours::neighbours;
 
 use event::{Fact, Mac};
-use std::net::{Ipv4Addr, TcpStream};
+use std::net::{Ipv4Addr, TcpStream, UdpSocket};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -81,7 +81,8 @@ impl Network {
         self.size() > MOST_ADDRESSES
     }
 
-    /// Whether a device can have this address here. Everything that we send goes through this question.
+    /// Whether a device can have this address here. Everything that we send to a single device goes through this question. Only calls
+    /// to the whole network don't: mDNS, UPnP, and the empty word in `greet`.
     pub fn has(&self, ip: Ipv4Addr) -> bool {
         self.first() < u32::from(ip) && u32::from(ip) < self.last()
     }
@@ -91,11 +92,28 @@ impl Network {
     }
 }
 
-/// One word to the router alone, right after a person said yes. On a Mac, that makes the system ask for its own
-/// permission. Before, it hides all hardware addresses from us, and so we can't tell this network from another one.
-pub fn greet_router(network: &Network) {
-    if let Some((ip, _)) = network.router.filter(|(ip, _)| network.has(*ip)) {
-        let _ = TcpStream::connect_timeout(&(ip, 80).into(), Duration::from_secs(1));
+/// A first word, right after a person said yes, for a system that doesn't tell us the router's hardware address. Without
+/// that address, we can't tell this network from another one.
+pub fn greet(network: &Network) {
+    if !cfg!(target_os = "macos") {
+        // Before it can say something to the router, the system has to find out its hardware address.
+        if let Some((ip, _)) = network.router.filter(|(ip, _)| network.has(*ip)) {
+            let _ = TcpStream::connect_timeout(&(ip, 80).into(), Duration::from_secs(1));
+        }
+        return;
+    }
+    // A Mac knows the address, but hides it until a person allowed that in its own question. A word to the router doesn't
+    // count: a router is often the DNS server too, and those are exempt. An empty word to all does, and is held back until the yes.
+    // On a real Mac that wasn't enough either, so the window of the app asks as well. And a program without a signature from Apple
+    // gets an empty list of neighbours even with the permission.
+    // https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy
+    if !network.is_too_large()
+        && let Ok(socket) = UdpSocket::bind((network.ip, 0))
+        && socket.set_broadcast(true).is_ok()
+        // Connected first, as macOS writes into its log whether that worked.
+        && socket.connect((Ipv4Addr::from(network.last()), 9)).is_ok()
+    {
+        let _ = socket.send(&[]);
     }
 }
 

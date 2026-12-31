@@ -3,6 +3,11 @@
 # that says why it wants to: https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy
 set -eu
 cd "$(dirname "$0")/.."
+# Without a signature from Apple, macOS shows us no device at all, whatever the person allows. `security find-identity -v -p codesigning`
+# lists what this computer has: WATCHLING_SIGN="Apple Development" scripts/make_mac_app.sh
+# The program reads this name while it is built, so that it can tell the person which of the two it is.
+sign=${WATCHLING_SIGN:--}
+[ "$sign" != - ] || unset WATCHLING_SIGN
 cargo build --release -p app -p watchling
 app=target/Watchling.app
 rm -rf "$app"
@@ -22,7 +27,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   <key>NSBonjourServices</key><array><string>_services._dns-sd._udp</string></array>
 </dict></plist>
 PLIST
-# ponytail: signed for this computer only. Others need a paid Apple account, see the open questions in the decision log.
-codesign --force --sign - "$app/Contents/MacOS/watchling"
-codesign --force --sign - "$app"
-echo "Made $PWD/$app"
+codesign --force --sign "$sign" "$app/Contents/MacOS/watchling"
+codesign --force --sign "$sign" "$app"
+echo "Made $PWD/$app, signed with: $sign"
+[ "$sign" != - ] || echo "Without a signature from Apple, it can't see any device on this network."

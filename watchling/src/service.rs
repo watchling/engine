@@ -8,7 +8,7 @@ use network::Network;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{io, thread};
 
 /// How often we see which network we are in, and who is next to us, without sending anything.
@@ -16,8 +16,10 @@ const GLANCE: Duration = Duration::from_secs(20);
 /// How often we look around, and how often we knock at the doors of a device that we have already seen.
 const LOOK: u64 = 5 * 60;
 const DOORS: u64 = 60 * 60;
-/// How long a yes counts while the system still hides which network this is. Short, as the computer may move.
-const YES: Duration = Duration::from_secs(120);
+/// How long a yes counts while the system still hides which network this is. Not for long, as the computer may move.
+const YES: u64 = 10 * 60;
+/// How long the system may take for its own question, before we show where its setting is.
+const ITS_QUESTION: u64 = 20;
 
 struct State {
     list: List,
@@ -25,7 +27,7 @@ struct State {
     looking: bool,
     hidden: Hidden,
     /// For which addresses a person said yes, and when, before we knew which network it is.
-    yes: Option<(String, Instant)>,
+    yes: Option<(String, u64)>,
     /// A person wants us to look now.
     asked: bool,
     last: Option<Report>,
@@ -81,7 +83,7 @@ impl Service {
             }
             let state = self.state();
             if !state.asked {
-                drop(self.wake.wait_timeout(state, if waiting { Duration::from_secs(1) } else { GLANCE }));
+                drop(self.wake.wait_timeout(state, if waiting { Duration::from_secs(2) } else { GLANCE }));
             }
         }
     }
@@ -90,7 +92,9 @@ impl Service {
     fn unknown(&self, network: &Network, id: Option<&str>) -> bool {
         let mut state = self.state();
         let Some((range, since)) = state.yes.clone() else { return false };
-        if range != network.range() || since.elapsed() > YES {
+        // By the clock on the wall, which also goes on while the computer sleeps.
+        let since = now().saturating_sub(since);
+        if range != network.range() || since > YES {
             state.yes = None;
             state.hidden = if range == network.range() && id.is_none() { Hidden::Blocked } else { Hidden::Ask };
             return false;
@@ -102,8 +106,11 @@ impl Service {
             state.asked = true;
             return false;
         }
+        if since > ITS_QUESTION {
+            state.hidden = Hidden::Blocked;
+        }
         drop(state);
-        network::greet_router(network);
+        network::greet(network);
         true
     }
 
@@ -184,7 +191,7 @@ impl Service {
                 }
                 if network.is_empty() {
                     state.hidden = if yes { Hidden::Waiting } else { Hidden::Refused };
-                    state.yes = yes.then(|| (current.range(), Instant::now()));
+                    state.yes = yes.then(|| (current.range(), now()));
                     self.wake.notify_all();
                     return Answer::Done;
                 }
@@ -223,7 +230,7 @@ impl Service {
 
     fn know(&self, state: &mut State, id: &str, known: bool, name: Option<&str>) -> Answer {
         let Some(network) = state.network.clone() else { return Answer::No(say::NO_NETWORK.into()) };
-        if !state.list.know(&network, id, known, name) {
+        if !state.list.know(&network, id, known, name, now()) {
             return Answer::No(say::UNKNOWN.into());
         }
         self.save(state);

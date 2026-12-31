@@ -3,10 +3,11 @@
 // Without this, Windows opens a black console window next to the app.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod look;
 mod view;
 
 use gpui::{App, AppContext, Bounds, SharedString, TitlebarOptions, WindowBounds, WindowOptions, px, size};
-use gpui_component::{Root, Theme};
+use gpui_component::Root;
 use std::process::{Command, Stdio};
 use std::{env, io};
 
@@ -17,14 +18,14 @@ fn main() {
         // The window is all there is to the app. The service goes on without it.
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(780.), px(720.)), cx))),
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(1120.), px(720.)), cx))),
             window_min_size: Some(size(px(420.), px(360.))),
             titlebar: Some(TitlebarOptions { title: Some(SharedString::from("Watchling")), ..TitlebarOptions::default() }),
             ..WindowOptions::default()
         };
         let open = cx.open_window(options, move |window, cx| {
-            Theme::sync_system_appearance(Some(window), cx);
-            window.observe_window_appearance(|window, cx| Theme::sync_system_appearance(Some(window), cx)).detach();
+            look::follow_system(window, cx);
+            window.observe_window_appearance(look::follow_system).detach();
             let view = cx.new(|cx| view::Main::new(home, window, cx));
             cx.new(|cx| Root::new(view, window, cx))
         });
