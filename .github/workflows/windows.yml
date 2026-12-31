@@ -1,0 +1,26 @@
+# The part that can't be tried on a Mac or in a container.
+name: Windows
+on: push
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --workspace --locked
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Without a yes, so that it sends nothing in GitHub's network.
+      - name: Start it, ask it, stop it
+        shell: bash
+        run: |
+          export WATCHLING_HOME="$RUNNER_TEMP/watchling"
+          w=target/debug/watchling
+          cargo build --locked -p watchling
+          $w serve & sleep 5
+          code=0; $w status || code=$?; [ $code -le 1 ]
+          $w devices
+          $w doors
+          $w stop; sleep 1
+          code=0; $w status || code=$?; [ $code = 3 ]
