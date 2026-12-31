@@ -39,6 +39,8 @@ pub enum Ask {
     Know { id: String, name: Option<String> },
     /// "I don't know this one after all."
     Forget { id: String },
+    /// End the service.
+    Stop,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

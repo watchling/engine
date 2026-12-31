@@ -26,6 +26,8 @@ cargo run -- allow            # in a second terminal: asks, and then looks aroun
 cargo run -- devices
 ```
 
+`cargo run -- stop` ends it. So does "Stop watching" in the app. Closing the window doesn't.
+
 With the window, on a Mac (the first time takes some minutes, because of GPUI):
 
 ```bash
@@ -43,5 +45,7 @@ cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings 
 ```
 
 `scripts/simulated_network.sh` puts Watchling into a home with 44 devices, some of them hostile. It needs Docker, and takes a bit more than a minute.
+
+After each push, GitHub runs the tests on Windows (`.github/workflows/windows.yml`), and starts the service there.
 
 No licence has been chosen yet.

@@ -341,7 +341,8 @@ def main():
     time.sleep(5)
     check("and is quiet there", wire.sent == quiet, f"{wire.sent - quiet} packets")
     check("still running, without a complaint", service.poll() is None and not open("/tmp/serve.log").read(), open("/tmp/serve.log").read()[:300])
-    service.terminate()
+    watchling("stop")
+    check("stops when asked", wait_for(lambda: service.poll() is not None, 5) and service.returncode == 0 and watchling("status")[0] == 3)
     if "--show" in sys.argv:
         print(text, doors)
     print(f"{failed} wrong, {time.monotonic() - began:.0f} s", flush=True)

@@ -209,6 +209,15 @@ impl Service {
             }
             Ask::Know { id, name } => self.know(&mut state, &id, true, name.as_deref()),
             Ask::Forget { id } => self.know(&mut state, &id, false, None),
+            Ask::Stop => {
+                self.save(&state);
+                // A moment later, so that whoever asked still gets the answer.
+                thread::spawn(|| {
+                    thread::sleep(Duration::from_millis(300));
+                    std::process::exit(0);
+                });
+                Answer::Done
+            }
         }
     }
 

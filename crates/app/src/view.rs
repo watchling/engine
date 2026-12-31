@@ -17,6 +17,7 @@ const OFTEN: Duration = Duration::from_secs(1);
 
 const NOBODY: &str = "Nobody is watching";
 const NOBODY_MORE: &str = "The part of Watchling that works in the background isn't running.";
+const GOES_ON: &str = "Watchling goes on when you close this window.";
 const STRANGE: &str = "This app and the background service don't fit together. Please update both.";
 const TABS: [&str; 3] = ["Devices", "This computer", "From outside"];
 const NOTHING: [&str; 3] = [
@@ -335,6 +336,20 @@ impl Render for Main {
                     cx.notify();
                 }))))
                 .child(div().flex_1().min_h_0().child(self.body(cx)))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .justify_between()
+                        .gap_2()
+                        .px_5()
+                        .py_2()
+                        .border_t_1()
+                        .border_color(cx.theme().border)
+                        .child(div().text_sm().text_color(cx.theme().muted_foreground).child(text!(GOES_ON)))
+                        .child(Button::new("stop").ghost().label("Stop watching").on_click(cx.listener(|this, _, _, cx| this.send(Ask::Stop, cx)))),
+                )
             })
     }
 }
@@ -474,10 +489,12 @@ mod tests {
         enter(cx);
         hears(cx, &["Look at this: The Internet can reach the camera"]);
         press(cx, "This is fine: The Internet can reach the camera");
+        hears(cx, &[GOES_ON]);
+        press(cx, "Stop watching");
         cx.run_until_parked();
 
         let know = |id: &str, name: Option<&str>| Ask::Know { id: id.into(), name: name.map(Into::into) };
-        assert_eq!(*asked.lock().unwrap(), [Ask::Allow { network: "home".into(), yes: true }, know("a", Some("Hall")), know("forward", None)]);
+        assert_eq!(*asked.lock().unwrap(), [Ask::Allow { network: "home".into(), yes: true }, know("a", Some("Hall")), know("forward", None), Ask::Stop]);
         fs::remove_dir_all(home).unwrap();
     }
 }

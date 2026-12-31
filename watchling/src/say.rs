@@ -18,9 +18,13 @@ pub const NOT_ALLOWED: &str = "You haven't allowed that for this network yet";
 pub const UNKNOWN: &str = "This device or door isn't on the list any more";
 
 pub fn question(network: &str, addresses: u32, seen: usize) -> String {
+    let met = match seen {
+        0 => String::new(),
+        1 => " This computer has already met one device there.".into(),
+        n => format!(" This computer has already met {n} devices there."),
+    };
     format!(
-        "May Watchling look around in the network {network}? It knocks at up to {addresses} addresses, one door after the other, and never tries a password. This computer has already met {seen} {}. Only say yes at home, or where you are responsible for the network. Say no in a café, at work, and where machines, medical devices or building controls are connected.",
-        if seen == 1 { "device there" } else { "devices there" }
+        "May Watchling look around in the network {network}? It knocks at up to {addresses} addresses, one door after the other, and never tries a password.{met} Only say yes at home, or where you are responsible for the network. Say no in a café, at work, and where machines, medical devices or building controls are connected."
     )
 }
 
@@ -156,6 +160,13 @@ mod tests {
         assert_eq!(kind("", &[80, 554], false, false), "Camera");
         assert_eq!(kind("", &[], false, true), "Phone or tablet, most likely");
         assert_eq!(kind("", &[], false, false), "Device");
+    }
+
+    #[test]
+    fn the_question_only_counts_what_there_is() {
+        assert!(!question("n", 254, 0).contains("met"));
+        assert!(question("n", 254, 1).contains("met one device there. Only"));
+        assert!(question("n", 254, 5).contains("met 5 devices there. Only"));
     }
 
     #[test]

@@ -1,5 +1,8 @@
 //! The window of Watchling. It shows what the service says and passes on what the person wants. It has no rights of its own.
 
+// Without this, Windows opens a black console window next to the app.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 mod view;
 
 use gpui::{App, AppContext, Bounds, SharedString, TitlebarOptions, WindowBounds, WindowOptions, px, size};
@@ -43,5 +46,8 @@ pub fn start_service() -> io::Result<()> {
     command.arg("serve").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    // CREATE_NO_WINDOW, for the same reason.
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
     command.spawn().map(|_| ())
 }

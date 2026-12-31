@@ -12,6 +12,7 @@ use std::{env, io};
 const HELP: &str = "Watchling shows what is on your network, and what is open on this computer.
 
   watchling serve               watch, until you stop it
+  watchling stop                stop watching
   watchling status              the one line that counts. Ends with 0 if all is fine, 1 if you should look, 3 if nobody watches
   watchling allow [no]          let it look around in the network that you are in now, or not
   watchling look                look around now
@@ -54,6 +55,10 @@ fn run(args: &[&str]) -> io::Result<u8> {
     };
     match args {
         ["serve"] => service::run(&home)?,
+        ["stop"] => {
+            ask(Ask::Stop)?;
+            say("Nobody is watching any more.");
+        }
         ["status"] => {
             let Ok(report) = report() else {
                 say("Nobody is watching. Start it with: watchling serve");
