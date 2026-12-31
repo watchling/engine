@@ -48,4 +48,4 @@ cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings 
 
 After each push, GitHub runs the tests on Windows (`.github/workflows/windows.yml`), and starts the service there.
 
-No licence has been chosen yet.
+Licence: [Apache 2.0](LICENSE).
