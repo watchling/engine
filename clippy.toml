@@ -1,0 +1,10 @@
+# A test that fails by panicking has done its job.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+disallowed-macros = [
+    { path = "std::println", reason = "it ends the thread if nobody reads it: use `say` in main.rs" },
+    { path = "std::eprintln", reason = "it ends the thread if nobody reads it: use `say` in main.rs" },
+]

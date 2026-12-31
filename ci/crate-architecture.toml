@@ -1,0 +1,50 @@
+# Which crate may use which, and how large each may get. `scripts/check_crates.py` enforces it.
+# Outside code is named here, one by one: a tool that sees everything shouldn't bring strangers along.
+schema_version = 1
+warning_percent = 75
+
+[source_ceilings]
+foundation = 2000
+sensor = 5000
+composition = 5000
+
+[layers]
+foundation = 0
+sensor = 1
+composition = 2
+
+[[packages]]
+name = "event"
+path = "crates/event"
+layer = "foundation"
+allowed_internal_dependencies = []
+allowed_external_dependencies = ["serde", "serde_json"]
+
+[[packages]]
+name = "link"
+path = "crates/link"
+layer = "foundation"
+allowed_internal_dependencies = []
+allowed_external_dependencies = ["interprocess", "serde", "serde_json", "widestring"]
+
+[[packages]]
+name = "network"
+path = "crates/network"
+layer = "sensor"
+allowed_internal_dependencies = ["event"]
+allowed_external_dependencies = ["listeners", "mdns-sd", "netdev", "oui-data", "roxmltree"]
+
+[[packages]]
+name = "watchling"
+path = "watchling"
+layer = "composition"
+allowed_internal_dependencies = ["event", "link", "network"]
+allowed_external_dependencies = ["serde", "serde_json"]
+
+# Only shows what the service says. So it knows neither the sensor nor the events.
+[[packages]]
+name = "app"
+path = "crates/app"
+layer = "composition"
+allowed_internal_dependencies = ["link"]
+allowed_external_dependencies = ["gpui", "gpui_platform", "gpui-component", "serde_json"]

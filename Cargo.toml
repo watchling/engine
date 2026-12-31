@@ -1,0 +1,32 @@
+[workspace]
+resolver = "3"
+members = ["watchling", "crates/*"]
+# The app needs GPUI, which takes minutes to build. `cargo run -p app` builds it.
+default-members = ["watchling"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+event = { path = "crates/event" }
+link = { path = "crates/link" }
+network = { path = "crates/network" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# As in Remparto: nothing may end a thread by surprise. Tests are free (see `clippy.toml`).
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+indexing_slicing = "deny"
+disallowed_macros = "deny"
+significant_drop_in_scrutinee = "deny"
+
+[profile.release]
+overflow-checks = true

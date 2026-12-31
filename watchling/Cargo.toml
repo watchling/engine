@@ -1,0 +1,15 @@
+[package]
+name = "watchling"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+event.workspace = true
+link.workspace = true
+network.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
